@@ -1,0 +1,15 @@
+# secrets / máy cục bộ
+config.json
+android/local.properties
+# build
+android/.gradle/
+android/build/
+android/app/build/
+android/.kotlin/
+desktop/bin/
+desktop/obj/
+dist/
+*.apk
+*.exe
+.vs/
+.idea/
