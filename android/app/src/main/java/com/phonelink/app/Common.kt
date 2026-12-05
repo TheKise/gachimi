@@ -133,7 +133,7 @@ object Discovery {
         return list.distinct()
     }
 
-    /** Gửi gói broadcast, chờ các máy tính chạy PhoneLink trả lời. Chạy ở luồng nền. */
+    /** Gửi gói broadcast, chờ các máy tính chạy Gachimi trả lời. Chạy ở luồng nền. */
     fun discover(timeoutMs: Long = 1500): List<Found> {
         val out = LinkedHashMap<String, Found>()
         try {

@@ -23,7 +23,7 @@ sealed class MainForm : Form
     {
         _cfg = cfg;
         _server = server;
-        Text = "PhoneLink";
+        Text = "Gachimi";
         Icon = AppIcon.Create(32);
         Font = new Font("Segoe UI", 10f);
         ClientSize = new Size(800, 560);
@@ -33,7 +33,7 @@ sealed class MainForm : Form
         // ----- Cột trái: ghép điện thoại -----
         var left = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, Dock = DockStyle.Fill, Padding = new Padding(16, 12, 8, 12), AutoScroll = true };
         left.Controls.Add(new Label { Text = "Kết nối điện thoại", AutoSize = true, Font = new Font("Segoe UI", 13f, FontStyle.Bold) });
-        left.Controls.Add(new Label { Text = "Quét mã bằng app PhoneLink (hoặc camera)\nđiện thoại phải cùng Wi-Fi với máy tính.", AutoSize = true, ForeColor = Color.DimGray });
+        left.Controls.Add(new Label { Text = "Quét mã bằng app Gachimi (hoặc camera)\nđiện thoại phải cùng Wi-Fi với máy tính.", AutoSize = true, ForeColor = Color.DimGray });
         left.Controls.Add(_qr);
         left.Controls.Add(new Label { Text = "Mạng:", AutoSize = true });
         left.Controls.Add(_addr);
@@ -93,7 +93,7 @@ sealed class MainForm : Form
         _pin.Text = _cfg.Pin;
         RefreshAddresses();
         UpdateStatus();
-        AppendLog($"PhoneLink đang chạy ở cổng {_cfg.Port}. File nhận được lưu ở {Config.UploadDir}");
+        AppendLog($"Gachimi đang chạy ở cổng {_cfg.Port}. File nhận được lưu ở {Config.UploadDir}");
     }
 
     void UI(Action a)
@@ -156,7 +156,7 @@ sealed class MainForm : Form
 
     void ChangePin()
     {
-        if (MessageBox.Show("Tạo mã PIN mới? Các điện thoại đang kết nối sẽ phải quét lại mã QR.", "PhoneLink", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+        if (MessageBox.Show("Tạo mã PIN mới? Các điện thoại đang kết nối sẽ phải quét lại mã QR.", "Gachimi", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
         _cfg.Pin = Config.NewPin();
         _cfg.Save();
         _pin.Text = _cfg.Pin;

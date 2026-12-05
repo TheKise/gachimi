@@ -168,7 +168,7 @@ class BluetoothActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (requestCode != REQ_PERM) return
         if (grantResults.all { it == PackageManager.PERMISSION_GRANTED }) startBluetooth()
-        else status.text = "Cần quyền \"Thiết bị ở gần\" (Bluetooth) để dùng chế độ này. Hãy cấp quyền trong Cài đặt → Ứng dụng → PhoneLink."
+        else status.text = "Cần quyền \"Thiết bị ở gần\" (Bluetooth) để dùng chế độ này. Hãy cấp quyền trong Cài đặt → Ứng dụng → Gachimi."
     }
 
     private fun startBluetooth() {

@@ -85,7 +85,7 @@ class ControlActivity : Activity() {
         errorShown = true
         AlertDialog.Builder(this)
             .setTitle("Mất kết nối")
-            .setMessage("Không kết nối được tới ${pc.name} (${pc.host}). Kiểm tra app PhoneLink trên máy tính và Wi-Fi.")
+            .setMessage("Không kết nối được tới ${pc.name} (${pc.host}). Kiểm tra app Gachimi trên máy tính và Wi-Fi.")
             .setCancelable(false)
             .setPositiveButton("Thử lại") { _, _ -> errorShown = false; load() }
             .setNegativeButton("Quay lại") { _, _ -> finish() }
@@ -131,7 +131,7 @@ class ControlActivity : Activity() {
 
         @JavascriptInterface
         fun copy(s: String) {
-            runOnUiThread { cm.setPrimaryClip(ClipData.newPlainText("PhoneLink", s)) }
+            runOnUiThread { cm.setPrimaryClip(ClipData.newPlainText("Gachimi", s)) }
         }
 
         @JavascriptInterface

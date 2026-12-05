@@ -14,7 +14,7 @@ sealed class Config
 
     public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PhoneLink");
     static string FilePath => Path.Combine(Dir, "config.json");
-    public static string UploadDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "PhoneLink");
+    public static string UploadDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Gachimi");
     public const int DiscoveryPort = 8766;
 
     public static Config Load()
@@ -38,12 +38,13 @@ sealed class Config
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     public static bool AutoStart
     {
-        get { using var k = Registry.CurrentUser.OpenSubKey(RunKey); return k?.GetValue("PhoneLink") != null; }
+        get { using var k = Registry.CurrentUser.OpenSubKey(RunKey); return k?.GetValue("Gachimi") != null; }
         set
         {
             using var k = Registry.CurrentUser.OpenSubKey(RunKey, true)!;
-            if (value) k.SetValue("PhoneLink", $"\"{Environment.ProcessPath}\" --minimized");
-            else k.DeleteValue("PhoneLink", false);
+            if (value) k.SetValue("Gachimi", $"\"{Environment.ProcessPath}\" --minimized");
+            else k.DeleteValue("Gachimi", false);
+            k.DeleteValue("PhoneLink", false); // tên cũ
         }
     }
 }

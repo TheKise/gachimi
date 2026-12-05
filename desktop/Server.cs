@@ -46,7 +46,7 @@ sealed class Server(Config cfg)
     readonly ConcurrentDictionary<string, (int N, DateTime Until)> _fails = new();
     CancellationTokenSource _cts = new();
 
-    public static string ApkPath => Path.Combine(AppContext.BaseDirectory, "PhoneLink.apk");
+    public static string ApkPath => Path.Combine(AppContext.BaseDirectory, "Gachimi.apk");
 
     // ---------- Mã PIN ----------
     bool PinOk(IPAddress? ip, string? given)
@@ -109,7 +109,7 @@ sealed class Server(Config cfg)
         {
             if (!File.Exists(ApkPath)) { ctx.Response.StatusCode = 404; await ctx.Response.WriteAsync("Chưa có file APK"); return; }
             ctx.Response.ContentType = "application/vnd.android.package-archive";
-            ctx.Response.Headers.ContentDisposition = "attachment; filename=\"PhoneLink.apk\"";
+            ctx.Response.Headers.ContentDisposition = "attachment; filename=\"Gachimi.apk\"";
             await ctx.Response.SendFileAsync(ApkPath);
         });
 

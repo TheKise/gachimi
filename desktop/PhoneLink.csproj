@@ -6,7 +6,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>PhoneLink</AssemblyName>
+    <AssemblyName>Gachimi</AssemblyName>
     <RootNamespace>PhoneLink</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon Condition="Exists('app.ico')">app.ico</ApplicationIcon>

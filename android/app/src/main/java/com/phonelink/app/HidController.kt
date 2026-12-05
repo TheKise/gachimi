@@ -63,7 +63,7 @@ class HidController(private val ctx: Context, private val onState: (State, Strin
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
                 hid = proxy as BluetoothHidDevice
                 val sdp = BluetoothHidDeviceAppSdpSettings(
-                    "PhoneLink", "Chuột và bàn phím", "PhoneLink",
+                    "Gachimi", "Chuột và bàn phím", "Gachimi",
                     BluetoothHidDevice.SUBCLASS1_COMBO, DESCRIPTOR,
                 )
                 val registered = try { hid?.registerApp(sdp, null, null, ctx.mainExecutor, callback) == true } catch (_: Exception) { false }

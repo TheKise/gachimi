@@ -24,7 +24,7 @@ class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pc = Prefs.load(this) ?: run {
-            Toast.makeText(this, "Hãy mở PhoneLink và kết nối máy tính trước", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Hãy mở Gachimi và kết nối máy tính trước", Toast.LENGTH_LONG).show()
             startActivity(Intent(this, MainActivity::class.java))
             finish()
             return
@@ -92,7 +92,7 @@ class ShareActivity : Activity() {
             }
             runOnUiThread {
                 bar.progress = 1000
-                status.text = "✓ Đã gửi $done file vào Downloads\\PhoneLink"
+                status.text = "✓ Đã gửi $done file vào Downloads\\Gachimi"
                 Handler(Looper.getMainLooper()).postDelayed({ finish() }, 1300)
             }
         }.start()
@@ -122,7 +122,7 @@ class ShareActivity : Activity() {
             val ok = Api.cmd(this, pc, json)
             runOnUiThread {
                 if (ok) { Toast.makeText(this, okMsg, Toast.LENGTH_SHORT).show(); finish() }
-                else status.text = "Không gửi được. Kiểm tra app PhoneLink trên máy tính và Wi-Fi."
+                else status.text = "Không gửi được. Kiểm tra app Gachimi trên máy tính và Wi-Fi."
             }
         }.start()
     }

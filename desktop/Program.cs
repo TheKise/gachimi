@@ -11,7 +11,7 @@ static class Program
         using var mutex = new Mutex(true, "PhoneLink.Desktop.SingleInstance", out bool first);
         if (!first)
         {
-            MessageBox.Show("PhoneLink đang chạy rồi — xem biểu tượng ở khay hệ thống (góc dưới bên phải).", "PhoneLink");
+            MessageBox.Show("Gachimi đang chạy rồi — xem biểu tượng ở khay hệ thống (góc dưới bên phải).", "Gachimi");
             return;
         }
         ApplicationConfiguration.Initialize();
@@ -35,12 +35,12 @@ sealed class TrayContext : ApplicationContext
         _ = _form.Handle; // tạo handle để nhận sự kiện từ luồng khác
 
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Mở PhoneLink", null, (_, _) => ShowForm());
+        menu.Items.Add("Mở Gachimi", null, (_, _) => ShowForm());
         menu.Items.Add("Mở thư mục file nhận", null, (_, _) => PhoneLink.MainForm.OpenUploadFolder());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Thoát", null, (_, _) => Quit());
 
-        _tray = new NotifyIcon { Icon = AppIcon.Create(32), Text = "PhoneLink", Visible = true, ContextMenuStrip = menu };
+        _tray = new NotifyIcon { Icon = AppIcon.Create(32), Text = "Gachimi", Visible = true, ContextMenuStrip = menu };
         _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowForm(); };
         _tray.BalloonTipClicked += (_, _) => (_balloonClick ?? ShowForm)();
 
@@ -56,13 +56,13 @@ sealed class TrayContext : ApplicationContext
         }
         catch (Exception e)
         {
-            MessageBox.Show($"Không mở được cổng {cfg.Port}. Có thể PhoneLink (bản cũ) đang chạy ở cửa sổ khác.\n\n{e.Message}", "PhoneLink", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show($"Không mở được cổng {cfg.Port}. Có thể Gachimi (bản cũ) đang chạy ở cửa sổ khác.\n\n{e.Message}", "Gachimi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             _tray.Visible = false;
             Environment.Exit(1);
         }
 
         if (!minimized) ShowForm();
-        else Balloon("PhoneLink đang chạy", "Bấm vào biểu tượng để xem mã QR kết nối.", ShowForm);
+        else Balloon("Gachimi đang chạy", "Bấm vào biểu tượng để xem mã QR kết nối.", ShowForm);
     }
 
     void Balloon(string title, string text, Action onClick)

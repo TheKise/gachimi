@@ -29,7 +29,7 @@ class MainActivity : Activity() {
         autoTried = savedInstanceState != null
 
         val root = vbox().apply { setPadding(dp(16), dp(20), dp(16), dp(28)) }
-        root.addView(label("📱↔💻  PhoneLink", 26f, bold = true))
+        root.addView(label("🐱 Gachimi", 26f, bold = true))
         root.addView(label("Điều khiển máy tính từ điện thoại", 14f, C.muted), lp(top = 2))
 
         savedCard = card("Máy tính đã lưu")
@@ -61,7 +61,7 @@ class MainActivity : Activity() {
             isChecked = Prefs.volumeKeys(this@MainActivity)
             setOnCheckedChangeListener { _, v -> Prefs.setVolumeKeys(this@MainActivity, v) }
         })
-        settings.addView(label("Mẹo: đang xem ảnh/video, bấm Chia sẻ → PhoneLink để gửi sang máy tính.", 13f, C.muted), lp(top = 10))
+        settings.addView(label("Mẹo: đang xem ảnh/video, bấm Chia sẻ → Gachimi để gửi sang máy tính.", 13f, C.muted), lp(top = 10))
         root.addView(settings, lp(top = 12))
 
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
@@ -108,7 +108,7 @@ class MainActivity : Activity() {
                 searching = false
                 foundList.removeAllViews()
                 foundStatus.text = if (list.isEmpty())
-                    "Không thấy máy tính nào. Kiểm tra: app PhoneLink đang chạy trên máy tính, và điện thoại bắt cùng Wi-Fi."
+                    "Không thấy máy tính nào. Kiểm tra: app Gachimi đang chạy trên máy tính, và điện thoại bắt cùng Wi-Fi."
                 else "Chạm để kết nối:"
                 for (f in list) {
                     foundList.addView(button("💻 ${f.name}  ·  ${f.host}") { pick(f) }, lp(top = 6))
@@ -136,7 +136,7 @@ class MainActivity : Activity() {
                     Api.Status.BAD_PIN -> askPin(host, port, nameHint, "Sai mã PIN (hoặc máy tính đã đổi PIN)")
                     Api.Status.UNREACHABLE -> AlertDialog.Builder(this)
                         .setTitle("Không kết nối được")
-                        .setMessage("Không tới được $host:$port.\n\n• App PhoneLink trên máy tính đã bật chưa?\n• Điện thoại có cùng Wi-Fi với máy tính không (tắt 4G/VPN)?\n• Tường lửa Windows đã cho phép PhoneLink chưa?")
+                        .setMessage("Không tới được $host:$port.\n\n• App Gachimi trên máy tính đã bật chưa?\n• Điện thoại có cùng Wi-Fi với máy tính không (tắt 4G/VPN)?\n• Tường lửa Windows đã cho phép Gachimi chưa?")
                         .setPositiveButton("OK", null).show()
                 }
             }
@@ -158,7 +158,7 @@ class MainActivity : Activity() {
         val box = vbox().apply {
             setPadding(dp(20), dp(8), dp(20), 0)
             if (error != null) addView(label(error, 13f, C.danger))
-            addView(label("Mã PIN hiện trong cửa sổ PhoneLink trên máy tính.", 13f, C.muted))
+            addView(label("Mã PIN hiện trong cửa sổ Gachimi trên máy tính.", 13f, C.muted))
             addView(input)
         }
         AlertDialog.Builder(this)
@@ -200,7 +200,7 @@ class MainActivity : Activity() {
             .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
             .setOrientationLocked(false)
             .setBeepEnabled(false)
-            .setPrompt("Quét mã QR trong cửa sổ PhoneLink trên máy tính")
+            .setPrompt("Quét mã QR trong cửa sổ Gachimi trên máy tính")
             .initiateScan()
     }
 
@@ -213,7 +213,7 @@ class MainActivity : Activity() {
         val pin = uri.getQueryParameter("pin")
         val host = uri.host
         if (uri.scheme != "http" || host == null || pin == null) {
-            Toast.makeText(this, "Mã QR này không phải của PhoneLink", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Mã QR này không phải của Gachimi", Toast.LENGTH_LONG).show()
             return
         }
         connect(host, if (uri.port > 0) uri.port else 8765, pin, null)
