@@ -4,6 +4,11 @@ Gồm 2 app:
 - **Windows**: `dist/windows/PhoneLink.exe` — chạy nền ở khay hệ thống, hiện mã QR để ghép điện thoại.
 - **Android**: `dist/windows/PhoneLink.apk` — app trên điện thoại.
 
+## Tải về
+Bản mới nhất: **[Releases](https://github.com/TheKise/phonelink/releases/latest)**
+- Máy tính: [PhoneLink.exe](https://github.com/TheKise/phonelink/releases/latest/download/PhoneLink.exe)
+- Điện thoại: [PhoneLink.apk](https://github.com/TheKise/phonelink/releases/latest/download/PhoneLink.apk)
+
 ## Cài đặt
 ### Máy tính
 1. Chạy `dist/windows/PhoneLink.exe` (cần .NET 8 Desktop + ASP.NET Core Runtime — máy này đã có).
