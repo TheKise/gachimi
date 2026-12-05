@@ -89,25 +89,75 @@ sealed class TrayContext : ApplicationContext
 
 static class AppIcon
 {
-    /// <summary>Vẽ biểu tượng: điện thoại + mũi tên trên nền xanh.</summary>
+    /// <summary>Vẽ biểu tượng: mèo cam "hachimi" thè lưỡi trên nền vàng (cùng hình với icon Android).</summary>
     public static Bitmap Draw(int size)
     {
         var bmp = new Bitmap(size, size);
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        float s = size / 32f;
-        using (var bg = new SolidBrush(Color.FromArgb(79, 140, 255)))
-        using (var path = RoundRect(new RectangleF(0, 0, size, size), 7 * s))
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        using (var bg = new SolidBrush(Color.FromArgb(255, 224, 122)))
+        using (var path = RoundRect(new RectangleF(0, 0, size, size), size * 0.22f))
             g.FillPath(bg, path);
-        using var white = new SolidBrush(Color.White);
-        using var blue = new SolidBrush(Color.FromArgb(79, 140, 255));
-        using (var phone = RoundRect(new RectangleF(5 * s, 6 * s, 11 * s, 20 * s), 2.5f * s)) g.FillPath(white, phone);
-        g.FillRectangle(blue, 7 * s, 9 * s, 7 * s, 13 * s);
-        using var pen = new Pen(Color.White, 2.4f * s) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        g.DrawLine(pen, 19 * s, 12 * s, 27 * s, 12 * s);
-        g.DrawLine(pen, 24 * s, 9 * s, 27 * s, 12 * s);
-        g.DrawLine(pen, 19 * s, 20 * s, 27 * s, 20 * s);
-        g.DrawLine(pen, 19 * s, 20 * s, 22 * s, 23 * s);
+
+        // Toạ độ theo khung 108 của icon Android, lấy vùng x 20..88, y 24..92
+        g.ScaleTransform(size / 68f, size / 68f);
+        g.TranslateTransform(-20, -24);
+
+        var outline = Color.FromArgb(90, 58, 34);
+        var orange = Color.FromArgb(255, 159, 67);
+        var pink = Color.FromArgb(255, 143, 163);
+        var tonguePink = Color.FromArgb(255, 111, 138);
+        using var pOutline = new Pen(outline, 2f) { LineJoin = LineJoin.Round };
+        using var bOrange = new SolidBrush(orange);
+
+        // tai
+        foreach (var ear in new[] { new PointF[] { new(32, 52), new(35, 30), new(50, 43) }, new PointF[] { new(76, 52), new(73, 30), new(58, 43) } })
+        { g.FillPolygon(bOrange, ear); g.DrawPolygon(pOutline, ear); }
+        using (var b = new SolidBrush(pink))
+        {
+            g.FillPolygon(b, new PointF[] { new(36, 47), new(37.5f, 35.5f), new(46, 43) });
+            g.FillPolygon(b, new PointF[] { new(72, 47), new(70.5f, 35.5f), new(62, 43) });
+        }
+        // đầu
+        g.FillEllipse(bOrange, 27, 41, 54, 42);
+        g.DrawEllipse(pOutline, 27, 41, 54, 42);
+        // vằn trán
+        using (var p = new Pen(Color.FromArgb(224, 122, 31), 2.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        { g.DrawLine(p, 50, 43.5f, 50, 48.5f); g.DrawLine(p, 54, 42.5f, 54, 49); g.DrawLine(p, 58, 43.5f, 58, 48.5f); }
+        // má hồng
+        using (var b = new SolidBrush(Color.FromArgb(153, 255, 111, 138)))
+        { g.FillEllipse(b, 31.5f, 65, 9, 6); g.FillEllipse(b, 67.5f, 65, 9, 6); }
+        // mắt
+        using (var b = new SolidBrush(Color.FromArgb(43, 27, 16)))
+        { g.FillEllipse(b, 37.5f, 53.5f, 11, 11); g.FillEllipse(b, 59.5f, 53.5f, 11, 11); }
+        g.FillEllipse(Brushes.White, 42.5f, 55, 4, 4);
+        g.FillEllipse(Brushes.White, 64.5f, 55, 4, 4);
+        // lưỡi
+        using (var b = new SolidBrush(tonguePink))
+        using (var tongue = new GraphicsPath())
+        using (var p = new Pen(outline, 1f))
+        {
+            tongue.AddLine(54.8f, 68.6f, 59.2f, 68.6f);
+            tongue.AddLine(59.2f, 68.6f, 59.2f, 71.2f);
+            tongue.AddArc(54.8f, 69f, 4.4f, 4.4f, 0, 180);
+            tongue.CloseFigure();
+            g.FillPath(b, tongue); g.DrawPath(p, tongue);
+            // mũi
+            g.FillPolygon(b, new PointF[] { new(51.8f, 63.6f), new(56.2f, 63.6f), new(54, 66.2f) });
+        }
+        // miệng ω
+        using (var p = new Pen(outline, 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+        {
+            g.DrawBezier(p, 48, 67, 50, 69.3f, 52, 69.3f, 54, 67);
+            g.DrawBezier(p, 54, 67, 56, 69.3f, 58, 69.3f, 60, 67);
+        }
+        // râu
+        using (var p = new Pen(outline, 1.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        {
+            g.DrawLine(p, 23, 63.5f, 32, 64.5f); g.DrawLine(p, 23, 69.5f, 32, 68.5f);
+            g.DrawLine(p, 85, 63.5f, 76, 64.5f); g.DrawLine(p, 85, 69.5f, 76, 68.5f);
+        }
         return bmp;
     }
 

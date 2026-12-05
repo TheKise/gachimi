@@ -1,10 +1,35 @@
+<!-- Mèo cam "hachimi" thè lưỡi -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
+    <!-- tai -->
+    <path android:fillColor="#FF9F43" android:strokeColor="#5A3A22" android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:pathData="M32,52L35,30L50,43ZM76,52L73,30L58,43Z" />
+    <path android:fillColor="#FF8FA3" android:pathData="M36,47L37.5,35.5L46,43ZM72,47L70.5,35.5L62,43Z" />
+    <!-- đầu -->
+    <path android:fillColor="#FF9F43" android:strokeColor="#5A3A22" android:strokeWidth="2"
+        android:pathData="M27,62a27,21 0,1 0,54 0a27,21 0,1 0,-54 0z" />
+    <!-- vằn trán -->
+    <path android:strokeColor="#E07A1F" android:strokeWidth="2.4" android:strokeLineCap="round"
+        android:pathData="M50,43.5v5M54,42.5v6.5M58,43.5v5" />
+    <!-- má hồng -->
+    <path android:fillColor="#99FF6F8A"
+        android:pathData="M31.5,68a4.5,3 0,1 0,9 0a4.5,3 0,1 0,-9 0zM67.5,68a4.5,3 0,1 0,9 0a4.5,3 0,1 0,-9 0z" />
+    <!-- mắt -->
+    <path android:fillColor="#2B1B10"
+        android:pathData="M37.5,59a5.5,5.5 0,1 0,11 0a5.5,5.5 0,1 0,-11 0zM59.5,59a5.5,5.5 0,1 0,11 0a5.5,5.5 0,1 0,-11 0z" />
     <path android:fillColor="#FFFFFF"
-        android:pathData="M36,32h18a4,4 0,0 1,4 4v36a4,4 0,0 1,-4 4h-18a4,4 0,0 1,-4 -4v-36a4,4 0,0 1,4 -4z" />
-    <path android:fillColor="#4F8CFF" android:pathData="M36,38h18v28h-18z" />
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="4"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M64,46h14M73,41l5,5M64,62h14M64,62l5,5" />
+        android:pathData="M42.5,57a2,2 0,1 0,4 0a2,2 0,1 0,-4 0zM64.5,57a2,2 0,1 0,4 0a2,2 0,1 0,-4 0z" />
+    <!-- lưỡi -->
+    <path android:fillColor="#FF6F8A" android:strokeColor="#5A3A22" android:strokeWidth="1"
+        android:pathData="M54.8,68.6h4.4v2.6a2.2,2.2 0,0 1,-4.4 0z" />
+    <!-- mũi + miệng ω -->
+    <path android:fillColor="#FF6F8A" android:pathData="M51.8,63.6h4.4L54,66.2z" />
+    <path android:strokeColor="#5A3A22" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M48,67q3,3.5 6,0q3,3.5 6,0" />
+    <!-- râu -->
+    <path android:strokeColor="#5A3A22" android:strokeWidth="1.4" android:strokeLineCap="round"
+        android:pathData="M23,63.5l9,1M23,69.5l9,-1M85,63.5l-9,1M85,69.5l-9,-1" />
 </vector>
