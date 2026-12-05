@@ -18,12 +18,14 @@ sealed class MainForm : Form
     readonly CheckBox _autostart = new() { Text = "Khởi động cùng Windows", AutoSize = true };
 
     public bool AllowClose { get; set; }
+    public event Action? CheckUpdateRequested;
+    readonly Button _update = new() { Text = "🔄 Kiểm tra cập nhật", AutoSize = true, Margin = new Padding(12, 3, 3, 3) };
 
     public MainForm(Config cfg, Server server)
     {
         _cfg = cfg;
         _server = server;
-        Text = "Gachimi";
+        Text = $"Gachimi {Updater.CurrentText}";
         Icon = AppIcon.Create(32);
         Font = new Font("Segoe UI", 10f);
         ClientSize = new Size(800, 560);
@@ -73,6 +75,8 @@ sealed class MainForm : Form
         _autostart.Checked = Config.AutoStart;
         _autostart.CheckedChanged += (_, _) => { try { Config.AutoStart = _autostart.Checked; } catch (Exception ex) { MessageBox.Show(ex.Message); } };
         bottom.Controls.Add(_autostart);
+        _update.Click += (_, _) => CheckUpdateRequested?.Invoke();
+        bottom.Controls.Add(_update);
         right.Controls.Add(bottom, 0, 3);
 
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2 };
@@ -138,6 +142,13 @@ sealed class MainForm : Form
         var names = _server.Clients.Keys.Select(c => c.Name).ToList();
         _status.Text = names.Count == 0 ? "Chưa có thiết bị nào kết nối" : $"Đang kết nối: {string.Join(", ", names)}";
         _status.ForeColor = names.Count == 0 ? Color.DimGray : Color.FromArgb(20, 140, 70);
+    }
+
+    public void SetUpdateAvailable(Version v)
+    {
+        _update.Text = $"⬆ Cập nhật lên v{v}";
+        _update.BackColor = Color.FromArgb(255, 224, 122);
+        AppendLog($"Có bản mới v{v} — bấm nút cập nhật.");
     }
 
     public void AppendLog(string s)

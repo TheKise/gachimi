@@ -9,13 +9,19 @@ static class Program
     {
         if (args.Length == 2 && args[0] == "--write-icon") { AppIcon.WriteIco(args[1]); return; }
         using var mutex = new Mutex(true, "PhoneLink.Desktop.SingleInstance", out bool first);
+        bool updated = args.Contains("--updated");
+        if (!first && updated)
+        {
+            // Vừa cập nhật: chờ bản cũ thoát hẳn
+            try { first = mutex.WaitOne(TimeSpan.FromSeconds(20)); } catch (AbandonedMutexException) { first = true; }
+        }
         if (!first)
         {
             MessageBox.Show("Gachimi đang chạy rồi — xem biểu tượng ở khay hệ thống (góc dưới bên phải).", "Gachimi");
             return;
         }
         ApplicationConfiguration.Initialize();
-        Application.Run(new TrayContext(args.Contains("--minimized")));
+        Application.Run(new TrayContext(args.Contains("--minimized"), updated));
     }
 }
 
@@ -27,8 +33,13 @@ sealed class TrayContext : ApplicationContext
     readonly Server _server;
     Action? _balloonClick;
 
-    public TrayContext(bool minimized)
+    readonly System.Windows.Forms.Timer _updateTimer = new();
+    bool _updating;
+    Updater.Release? _notified;
+
+    public TrayContext(bool minimized, bool updated)
     {
+        Updater.CleanupOld();
         var cfg = Config.Load();
         _server = new Server(cfg);
         _form = new MainForm(cfg, _server);
@@ -37,6 +48,7 @@ sealed class TrayContext : ApplicationContext
         var menu = new ContextMenuStrip();
         menu.Items.Add("Mở Gachimi", null, (_, _) => ShowForm());
         menu.Items.Add("Mở thư mục file nhận", null, (_, _) => PhoneLink.MainForm.OpenUploadFolder());
+        menu.Items.Add("Kiểm tra cập nhật", null, (_, _) => _ = CheckUpdateAsync(true));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Thoát", null, (_, _) => Quit());
 
@@ -61,7 +73,15 @@ sealed class TrayContext : ApplicationContext
             Environment.Exit(1);
         }
 
-        if (!minimized) ShowForm();
+        _form.CheckUpdateRequested += () => _ = CheckUpdateAsync(true);
+
+        // Tự kiểm tra bản mới: 20 giây sau khi mở, sau đó 12 tiếng/lần
+        _updateTimer.Interval = 20_000;
+        _updateTimer.Tick += (_, _) => { _updateTimer.Interval = 12 * 60 * 60 * 1000; _ = CheckUpdateAsync(false); };
+        _updateTimer.Start();
+
+        if (updated) Balloon("🐱 Đã cập nhật Gachimi", $"Đang chạy bản {Updater.CurrentText}.", ShowForm);
+        else if (!minimized) ShowForm();
         else Balloon("Gachimi đang chạy", "Bấm vào biểu tượng để xem mã QR kết nối.", ShowForm);
     }
 
@@ -76,6 +96,48 @@ sealed class TrayContext : ApplicationContext
         _form.Show();
         if (_form.WindowState == FormWindowState.Minimized) _form.WindowState = FormWindowState.Normal;
         _form.Activate();
+    }
+
+    async Task CheckUpdateAsync(bool manual)
+    {
+        if (_updating) return;
+        Updater.Release r;
+        try { r = await Updater.FetchAsync(); }
+        catch (Exception e)
+        {
+            if (manual) MessageBox.Show($"Không kiểm tra được cập nhật. Máy tính cần có Internet.\n\n{e.Message}", "Gachimi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (!Updater.IsNewer(r))
+        {
+            if (manual) MessageBox.Show($"Bạn đang dùng bản mới nhất ({Updater.CurrentText}) 🐱", "Gachimi");
+            return;
+        }
+        if (manual) { await AskInstallAsync(r); return; }
+        if (_notified?.Version == r.Version) return; // đã báo bản này rồi
+        _notified = r;
+        _form.SetUpdateAvailable(r.Version);
+        Balloon($"🐱 Có bản Gachimi mới: v{r.Version}", "Bấm vào đây để cập nhật.", () => _ = AskInstallAsync(r));
+    }
+
+    async Task AskInstallAsync(Updater.Release r)
+    {
+        if (_updating) return;
+        var notes = r.Notes.Replace("*", "").Replace("`", "").Trim();
+        if (notes.Length > 600) notes = notes[..600] + "…";
+        if (MessageBox.Show($"Có bản mới v{r.Version} (đang dùng {Updater.CurrentText}).\n\n{notes}\n\nCập nhật ngay? Gachimi sẽ tự khởi động lại, mã PIN giữ nguyên.",
+                "Cập nhật Gachimi", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
+        _updating = true;
+        try
+        {
+            await Updater.InstallAsync(r, s => _form.AppendLog(s));
+            Quit();
+        }
+        catch (Exception e)
+        {
+            _updating = false;
+            MessageBox.Show($"Cập nhật không thành công:\n{e.Message}\n\nBạn có thể tải thủ công ở trang:\n{r.Page}", "Gachimi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     void Quit()

@@ -10,8 +10,8 @@ android {
         applicationId = "com.phonelink.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "1.2.0"
     }
 
     buildTypes {
@@ -30,4 +30,6 @@ android {
 
 dependencies {
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    // zxing cần androidx.core lúc chạy (thiếu là văng app khi mở màn quét QR)
+    implementation("androidx.core:core:1.13.1")
 }

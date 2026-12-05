@@ -62,13 +62,21 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, v -> Prefs.setVolumeKeys(this@MainActivity, v) }
         })
         settings.addView(label("Mẹo: đang xem ảnh/video, bấm Chia sẻ → Gachimi để gửi sang máy tính.", 13f, C.muted), lp(top = 10))
+        settings.addView(button("🔄 Kiểm tra cập nhật (đang dùng v${Updater.current(this)})") { Updater.manualCheck(this) }, lp(top = 10))
         root.addView(settings, lp(top = 12))
 
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
+        Updater.autoCheck(this)
+    }
+
+    override fun onPause() {
+        Updater.onPause(this)
+        super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        Updater.onResume(this)
         refreshSaved()
         discover()
         // Mở app → tự vào màn điều khiển nếu máy tính đã lưu đang bật

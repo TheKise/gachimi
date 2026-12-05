@@ -135,6 +135,16 @@ class BluetoothActivity : Activity() {
         ensurePermissions()
     }
 
+    override fun onResume() {
+        super.onResume()
+        Updater.onResume(this)
+    }
+
+    override fun onPause() {
+        Updater.onPause(this)
+        super.onPause()
+    }
+
     private fun holdButton(text: String, bit: Int): Button = button(text) { }.apply {
         setOnTouchListener { v, e ->
             when (e.actionMasked) {

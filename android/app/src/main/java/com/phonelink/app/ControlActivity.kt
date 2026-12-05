@@ -76,6 +76,16 @@ class ControlActivity : Activity() {
         load()
     }
 
+    override fun onResume() {
+        super.onResume()
+        Updater.onResume(this)
+    }
+
+    override fun onPause() {
+        Updater.onPause(this)
+        super.onPause()
+    }
+
     private fun load() {
         web.loadUrl("${pc.base}/?pin=${Uri.encode(pc.pin)}&name=${Uri.encode(Prefs.deviceName(this))}&app=1")
     }

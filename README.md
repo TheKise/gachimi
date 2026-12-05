@@ -33,6 +33,7 @@ Bản mới nhất: **[Releases](https://github.com/TheKise/gachimi/releases/lat
 | Cần cài app trên máy tính | Có | Không |
 
 - **Phím âm lượng chuyển slide**: bật trong Cài đặt của app Android.
+- **Cập nhật**: cả hai app tự kiểm tra bản mới trên GitHub và báo khi có. App Windows tự tải và cài lại; app Android mở trang tải APK để cài đè. Có nút "Kiểm tra cập nhật" ở cả hai.
 - **Chia sẻ**: trong Thư viện / Files / trình duyệt → Chia sẻ → Gachimi: gửi file, mở link, chép clipboard, gõ chữ, nhắn tin.
 - **Bluetooth**: app Android → Chế độ Bluetooth → "Cho máy tính tìm thấy" → trên máy tính: Cài đặt → Bluetooth → Thêm thiết bị.
 - Không có Wi-Fi: bật hotspot trên điện thoại, cho máy tính bắt vào → dùng chế độ Wi-Fi bình thường.
