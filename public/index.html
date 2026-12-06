@@ -46,6 +46,16 @@ label.chk{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:1
 .progress{height:6px;background:var(--line);border-radius:3px;overflow:hidden;display:none}.progress div{height:100%;width:0;background:var(--accent);transition:width .1s}
 #pcinfo{display:none}#pcinfo code{display:block;background:var(--bg);padding:8px;border-radius:8px;word-break:break-all;user-select:text;-webkit-user-select:text;font-size:14px;margin-top:4px}
 .muted{color:var(--muted);font-size:13px}
+#winlist{display:flex;flex-direction:column;gap:6px}
+.win{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px 6px 8px 10px;cursor:pointer;touch-action:manipulation}
+.win.fg{border-color:var(--accent);background:#22314f}.win.min{opacity:.6}
+.win:active{background:var(--accent)}
+.win img,.win .noic{width:28px;height:28px;flex:none;border-radius:6px}.win .noic{background:var(--line);display:flex;align-items:center;justify-content:center;font-size:16px}
+.win .tx{flex:1;min-width:0}.win .tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.win .ap{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win .ap b{color:var(--accent);font-weight:600}
+.win button{flex:none;background:none;border:0;color:var(--muted);font-size:18px;width:38px;height:38px;border-radius:10px;cursor:pointer}
+.win button:active{background:var(--line)}.win button.x{color:var(--danger)}
 @media (min-width:700px){main{max-width:640px;width:100%;margin:0 auto}}
 </style>
 </head>
@@ -117,6 +127,17 @@ label.chk{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:1
         <button class="btn sm" data-keys="91,69">Win+E</button>
       </div>
     </div>
+  </section>
+
+  <!-- CỬA SỔ -->
+  <section class="view" id="v-win">
+    <div class="row">
+      <button class="btn sm" data-keys="18,9">⇆ Alt+Tab</button>
+      <button class="btn sm" data-keys="91,68">🖥 Màn hình nền</button>
+      <button class="btn sm" data-keys="91,9">▦ Task View</button>
+    </div>
+    <div class="muted" id="winInfo">Đang tải danh sách cửa sổ…</div>
+    <div id="winlist"></div>
   </section>
 
   <!-- MEDIA -->
@@ -217,6 +238,7 @@ label.chk{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:1
 <nav>
   <button data-view="v-mouse" class="active"><span class="ic">🖱️</span>Chuột</button>
   <button data-view="v-keys"><span class="ic">⌨️</span>Bàn phím</button>
+  <button data-view="v-win"><span class="ic">🪟</span>Cửa sổ</button>
   <button data-view="v-media"><span class="ic">🎵</span>Media</button>
   <button data-view="v-send"><span class="ic">📤</span>Gửi</button>
   <button data-view="v-sys"><span class="ic">⚙️</span>Hệ thống</button>
@@ -248,7 +270,43 @@ function send(o) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); 
 $$('nav button').forEach(b => b.addEventListener('click', () => {
   $$('nav button').forEach(x => x.classList.toggle('active', x === b));
   $$('.view').forEach(v => v.classList.toggle('active', v.id === b.dataset.view));
+  watchWindows();
 }));
+
+// ---------- Cửa sổ (theo dõi thời gian thực) ----------
+const winTabOpen = () => $('#v-win').classList.contains('active') && !document.hidden;
+let watching = null;
+function watchWindows() {
+  const on = winTabOpen();
+  if (on !== watching && send({ t: 'win_watch', on })) watching = on;
+}
+document.addEventListener('visibilitychange', watchWindows);
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Giữ thứ tự cố định (như thanh tác vụ) để danh sách không nhảy lung tung khi chuyển cửa sổ
+let winOrder = [];
+function renderWindows(list) {
+  const pos = new Map(winOrder.map((h, i) => [h, i]));
+  list = list.map((w, i) => ({ w, k: pos.has(w.h) ? pos.get(w.h) : 1e6 + i })).sort((a, b) => a.k - b.k).map(x => x.w);
+  winOrder = list.map(w => w.h);
+  $('#winInfo').textContent = list.length ? `${list.length} cửa sổ · chạm để chuyển sang` : 'Không có cửa sổ nào đang mở';
+  $('#winlist').innerHTML = list.map(w => `
+    <div class="win${w.fg ? ' fg' : ''}${w.min ? ' min' : ''}" data-h="${w.h}">
+      ${w.icon ? `<img src="/api/icon?k=${w.icon}&pin=${encodeURIComponent(pin)}" alt="" onerror="this.outerHTML='<span class=noic>🪟</span>'">` : '<span class="noic">🪟</span>'}
+      <div class="tx"><div class="tt">${esc(w.title)}</div><div class="ap">${w.fg ? '<b>● Đang dùng</b> · ' : w.min ? 'Thu nhỏ · ' : ''}${esc(w.app)}</div></div>
+      <button data-a="min" title="Thu nhỏ">—</button>
+      <button data-a="max" title="Phóng to">▢</button>
+      <button data-a="close" class="x" title="Đóng">✕</button>
+    </div>`).join('');
+}
+$('#winlist').addEventListener('click', e => {
+  const row = e.target.closest('.win'); if (!row) return;
+  const h = Number(row.dataset.h);
+  const a = e.target.closest('button')?.dataset.a || 'focus';
+  if (a === 'close' && !confirm('Đóng cửa sổ "' + row.querySelector('.tt').textContent + '"?')) return;
+  buzz();
+  send({ t: 'win', h, a });
+  if (a === 'focus') { $$('.win.fg').forEach(x => x.classList.remove('fg')); row.classList.add('fg'); }
+});
 
 // ---------- Đăng nhập & kết nối ----------
 async function checkPin(p) {
@@ -271,7 +329,7 @@ function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const devName = localStorage.getItem('pl_name') || '';
   ws = new WebSocket(`${proto}://${location.host}/ws?pin=${encodeURIComponent(pin)}` + (devName ? '&name=' + encodeURIComponent(devName) : ''));
-  ws.onopen = () => setOnline(true);
+  ws.onopen = () => { setOnline(true); watching = null; watchWindows(); };
   ws.onclose = async () => {
     setOnline(false);
     const ok = await checkPin(pin);
@@ -285,6 +343,7 @@ function connect() {
     else if (m.t === 'toast') toast(m.s);
     else if (m.t === 'clip') { $('#clipText').value = m.s; toast(m.s ? 'Đã lấy clipboard máy tính' : 'Clipboard máy tính đang trống'); copyToPhone(m.s); }
     else if (m.t === 'chat') addChat(m);
+    else if (m.t === 'windows') renderWindows(m.list);
   };
 }
 // Khi mở lại app / bật màn hình, kết nối lại ngay

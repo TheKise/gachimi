@@ -20,11 +20,16 @@ sealed class Client(string name, string ip, WebSocket socket)
     public string Name { get; } = name;
     public string Ip { get; } = ip;
     public WebSocket Socket { get; } = socket;
+    /// <summary>Đang mở tab "Cửa sổ" → nhận danh sách cửa sổ theo thời gian thực.</summary>
+    public volatile bool WatchWindows;
+    public string? LastWindows;
     readonly SemaphoreSlim _lock = new(1, 1);
 
-    public async Task SendAsync(object obj)
+    public Task SendAsync(object obj) => SendBytesAsync(JsonSerializer.SerializeToUtf8Bytes(obj));
+    public Task SendRawAsync(string json) => SendBytesAsync(Encoding.UTF8.GetBytes(json));
+
+    async Task SendBytesAsync(byte[] data)
     {
-        var data = JsonSerializer.SerializeToUtf8Bytes(obj);
         await _lock.WaitAsync();
         try { if (Socket.State == WebSocketState.Open) await Socket.SendAsync(data, WebSocketMessageType.Text, true, CancellationToken.None); }
         catch { }
@@ -115,6 +120,17 @@ sealed class Server(Config cfg)
 
         app.MapPost("/upload", UploadAsync);
 
+        // Biểu tượng app cho danh sách cửa sổ
+        app.MapGet("/api/icon", async ctx =>
+        {
+            if (!PinOk(ctx.Connection.RemoteIpAddress, ctx.Request.Query["pin"])) { ctx.Response.StatusCode = 401; return; }
+            var png = WindowList.IconPng(ctx.Request.Query["k"].ToString());
+            if (png == null) { ctx.Response.StatusCode = 404; return; }
+            ctx.Response.ContentType = "image/png";
+            ctx.Response.Headers.CacheControl = "max-age=86400";
+            await ctx.Response.Body.WriteAsync(png);
+        });
+
         // Lệnh nhanh qua HTTP (dùng cho nút "Chia sẻ" của app Android)
         app.MapPost("/api/cmd", async ctx =>
         {
@@ -130,6 +146,28 @@ sealed class Server(Config cfg)
         await app.StartAsync();
         _app = app;
         _ = Task.Run(() => DiscoveryLoop(_cts.Token));
+        _ = Task.Run(() => WindowsLoop(_cts.Token));
+    }
+
+    /// <summary>Gửi danh sách cửa sổ cho các điện thoại đang mở tab "Cửa sổ" mỗi khi có thay đổi.</summary>
+    async Task WindowsLoop(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                var watchers = Clients.Keys.Where(c => c.WatchWindows).ToList();
+                if (watchers.Count > 0)
+                {
+                    var list = WindowList.Get();
+                    var json = JsonSerializer.Serialize(new { t = "windows", list });
+                    foreach (var c in watchers)
+                        if (c.LastWindows != json) { c.LastWindows = json; _ = c.SendRawAsync(json); }
+                }
+            }
+            catch (Exception e) { Debug.WriteLine(e); }
+            try { await Task.Delay(500, ct); } catch { }
+        }
     }
 
     public async Task StopAsync()
@@ -334,6 +372,20 @@ sealed class Server(Config cfg)
                         Process.Start(new ProcessStartInfo("shutdown", "/a") { CreateNoWindow = true, UseShellExecute = false });
                         Broadcast(new { t = "toast", s = "Đã huỷ lệnh tắt máy" });
                         break;
+                }
+                break;
+            case "win_watch":
+                if (c != null)
+                {
+                    c.LastWindows = null; // gửi lại ngay danh sách đầy đủ
+                    c.WatchWindows = m.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True;
+                }
+                break;
+            case "win":
+                if (m.TryGetProperty("h", out var hv) && hv.TryGetInt64(out var hwnd) && Str(m, "a") is { } wa)
+                {
+                    if (!WindowList.Act(hwnd, wa)) await Reply(c, new { t = "toast", s = "Cửa sổ này không còn nữa" });
+                    if (c != null) c.LastWindows = null;
                 }
                 break;
             case "chat":

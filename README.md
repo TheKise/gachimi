@@ -32,6 +32,7 @@ Bản mới nhất: **[Releases](https://github.com/TheKise/gachimi/releases/lat
 | Mở link, khoá/tắt máy | ✓ | – |
 | Cần cài app trên máy tính | Có | Không |
 
+- **Cửa sổ**: tab 🪟 trên điện thoại hiện các cửa sổ đang mở trên máy tính, tự cập nhật theo thời gian thực; chạm để chuyển sang, có nút thu nhỏ / phóng to / đóng.
 - **Phím âm lượng chuyển slide**: bật trong Cài đặt của app Android.
 - **Cập nhật**: cả hai app tự kiểm tra bản mới trên GitHub và báo khi có. App Windows tự tải và cài lại; app Android mở trang tải APK để cài đè. Có nút "Kiểm tra cập nhật" ở cả hai.
 - **Chia sẻ**: trong Thư viện / Files / trình duyệt → Chia sẻ → Gachimi: gửi file, mở link, chép clipboard, gõ chữ, nhắn tin.
