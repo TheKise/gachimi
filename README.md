@@ -34,7 +34,9 @@ Bản mới nhất: **[Releases](https://github.com/TheKise/gachimi/releases/lat
 
 - **Cửa sổ**: tab 🪟 trên điện thoại hiện các cửa sổ đang mở trên máy tính, tự cập nhật theo thời gian thực; chạm để chuyển sang, có nút thu nhỏ / phóng to / đóng.
 - **Phím âm lượng chuyển slide**: bật trong Cài đặt của app Android.
-- **Cập nhật**: cả hai app tự kiểm tra bản mới trên GitHub và báo khi có. App Windows tự tải và cài lại; app Android mở trang tải APK để cài đè. Có nút "Kiểm tra cập nhật" ở cả hai.
+- **Cập nhật**: máy tính tự tải và cài bản mới (khi không có điện thoại nào đang dùng), có thể tắt bằng ô "Tự cập nhật". Điện thoại tự tải APK ngầm, chỉ cần bấm "Cập nhật" → "Cài đặt".
+- **Thiết bị quen**: điện thoại nhập PIN đúng một lần sẽ được nhớ; các lần sau tự kết nối, kể cả khi đổi PIN hay máy tính đổi IP. Xoá bằng nút "Quên tất cả thiết bị quen".
+- **Chế độ Admin** (ô "Điều khiển được game"): cần cho game chạy quyền Admin như Honkai: Star Rail. Windows hỏi UAC một lần, sau đó Gachimi tự chạy quyền Admin qua Task Scheduler.
 - **Chia sẻ**: trong Thư viện / Files / trình duyệt → Chia sẻ → Gachimi: gửi file, mở link, chép clipboard, gõ chữ, nhắn tin.
 - **Bluetooth**: app Android → Chế độ Bluetooth → "Cho máy tính tìm thấy" → trên máy tính: Cài đặt → Bluetooth → Thêm thiết bị.
 - Không có Wi-Fi: bật hotspot trên điện thoại, cho máy tính bắt vào → dùng chế độ Wi-Fi bình thường.

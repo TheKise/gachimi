@@ -76,14 +76,41 @@ class ControlActivity : Activity() {
         load()
     }
 
+    private var pausedAt = 0L
+    @Volatile private var resolving = false
+
     override fun onResume() {
         super.onResume()
         Updater.onResume(this)
+        // Quay lại app sau một lúc: kiểm tra máy tính còn ở địa chỉ cũ không, đổi IP thì tự tìm lại
+        if (pausedAt != 0L && System.currentTimeMillis() - pausedAt > 3000) relocate(reloadAlways = false)
     }
 
     override fun onPause() {
         Updater.onPause(this)
+        pausedAt = System.currentTimeMillis()
         super.onPause()
+    }
+
+    private fun relocate(reloadAlways: Boolean) {
+        if (resolving) return
+        resolving = true
+        Thread {
+            val r = Api.resolve(this, pc)
+            runOnUiThread {
+                resolving = false
+                if (isFinishing) return@runOnUiThread
+                when (r) {
+                    is Api.Resolve.Ok -> {
+                        val moved = r.pc.host != pc.host || r.pc.port != pc.port
+                        pc = r.pc
+                        if (moved || reloadAlways) { errorShown = false; load() }
+                    }
+                    Api.Resolve.NeedPin -> finish() // máy tính đã quên điện thoại → về màn hình chính nhập PIN
+                    Api.Resolve.NotFound -> if (reloadAlways) showError()
+                }
+            }
+        }.start()
     }
 
     private fun load() {
@@ -97,7 +124,7 @@ class ControlActivity : Activity() {
             .setTitle("Mất kết nối")
             .setMessage("Không kết nối được tới ${pc.name} (${pc.host}). Kiểm tra app Gachimi trên máy tính và Wi-Fi.")
             .setCancelable(false)
-            .setPositiveButton("Thử lại") { _, _ -> errorShown = false; load() }
+            .setPositiveButton("Thử lại") { _, _ -> errorShown = false; relocate(reloadAlways = true) }
             .setNegativeButton("Quay lại") { _, _ -> finish() }
             .show()
     }

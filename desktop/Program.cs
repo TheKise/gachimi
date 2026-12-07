@@ -8,21 +8,38 @@ static class Program
     static void Main(string[] args)
     {
         if (args.Length == 2 && args[0] == "--write-icon") { AppIcon.WriteIco(args[1]); return; }
-        using var mutex = new Mutex(true, "PhoneLink.Desktop.SingleInstance", out bool first);
+        bool minimized = args.Contains("--minimized");
         bool updated = args.Contains("--updated");
-        if (!first && updated)
+        bool setupAdmin = args.Contains("--elevate-setup");
+        bool elevated = Elevation.IsElevated;
+
+        // Chế độ Admin đã bật: mở lại chính mình qua tác vụ quyền cao (không hỏi UAC)
+        if (!elevated && !setupAdmin && !updated && Config.Load().Admin && Elevation.RunTask(minimized)) return;
+
+        Mutex mutex;
+        bool first;
+        try { mutex = new Mutex(true, MutexName, out first); }
+        catch (UnauthorizedAccessException) { return; } // bản quyền Admin đang chạy
+        using var _m = mutex;
+
+        if (!first && (updated || setupAdmin))
         {
-            // Vừa cập nhật: chờ bản cũ thoát hẳn
+            // Vừa cập nhật / vừa bật chế độ Admin: chờ bản cũ thoát hẳn
             try { first = mutex.WaitOne(TimeSpan.FromSeconds(20)); } catch (AbandonedMutexException) { first = true; }
         }
         if (!first)
         {
-            MessageBox.Show("Gachimi đang chạy rồi — xem biểu tượng ở khay hệ thống (góc dưới bên phải).", "Gachimi");
+            // Đã chạy rồi → bảo bản đang chạy mở cửa sổ
+            if (EventWaitHandle.TryOpenExisting(ShowEventName, out var ev)) { ev.Set(); ev.Dispose(); }
+            else MessageBox.Show("Gachimi đang chạy rồi — xem biểu tượng ở khay hệ thống (góc dưới bên phải).", "Gachimi");
             return;
         }
         ApplicationConfiguration.Initialize();
-        Application.Run(new TrayContext(args.Contains("--minimized"), updated));
+        Application.Run(new TrayContext(minimized && !setupAdmin, updated, setupAdmin));
     }
+
+    public const string MutexName = "PhoneLink.Desktop.SingleInstance";
+    public const string ShowEventName = "PhoneLink.Desktop.Show";
 }
 
 /// <summary>Biểu tượng khay hệ thống + vòng đời app.</summary>
@@ -34,16 +51,33 @@ sealed class TrayContext : ApplicationContext
     Action? _balloonClick;
 
     readonly System.Windows.Forms.Timer _updateTimer = new();
+    readonly Config _cfg;
     bool _updating;
     Updater.Release? _notified;
+    Updater.Release? _pendingAuto; // bản mới chờ cài khi không còn điện thoại nào kết nối
 
-    public TrayContext(bool minimized, bool updated)
+    public TrayContext(bool minimized, bool updated, bool setupAdmin)
     {
         Updater.CleanupOld();
-        var cfg = Config.Load();
+        var cfg = _cfg = Config.Load();
         _server = new Server(cfg);
         _form = new MainForm(cfg, _server);
         _ = _form.Handle; // tạo handle để nhận sự kiện từ luồng khác
+
+        // Lần mở Gachimi thứ hai → hiện cửa sổ của bản đang chạy
+        var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ShowEventName);
+        new Thread(() => { while (showEvent.WaitOne()) _form.BeginInvoke(ShowForm); }) { IsBackground = true }.Start();
+
+        if (setupAdmin)
+        {
+            cfg.Admin = Elevation.IsElevated && Elevation.CreateTasks();
+            cfg.Save();
+        }
+        _form.AdminToggleRequested += ToggleAdmin;
+        _server.ClientsChanged += () => _form.BeginInvoke(() =>
+        {
+            if (_pendingAuto != null && _server.Clients.IsEmpty) _ = InstallSilentAsync(_pendingAuto);
+        });
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Mở Gachimi", null, (_, _) => ShowForm());
@@ -80,7 +114,13 @@ sealed class TrayContext : ApplicationContext
         _updateTimer.Tick += (_, _) => { _updateTimer.Interval = 12 * 60 * 60 * 1000; _ = CheckUpdateAsync(false); };
         _updateTimer.Start();
 
-        if (updated) Balloon("🐱 Đã cập nhật Gachimi", $"Đang chạy bản {Updater.CurrentText}.", ShowForm);
+        if (setupAdmin)
+        {
+            ShowForm();
+            if (cfg.Admin) Balloon("🛡 Đã bật chế độ Admin", "Giờ điện thoại điều khiển được cả game chạy quyền Admin.", ShowForm);
+            else MessageBox.Show("Không bật được chế độ Admin (không tạo được tác vụ trong Task Scheduler).", "Gachimi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        else if (updated) Balloon("🐱 Đã cập nhật Gachimi", $"Đang chạy bản {Updater.CurrentText}.", ShowForm);
         else if (!minimized) ShowForm();
         else Balloon("Gachimi đang chạy", "Bấm vào biểu tượng để xem mã QR kết nối.", ShowForm);
     }
@@ -114,10 +154,66 @@ sealed class TrayContext : ApplicationContext
             return;
         }
         if (manual) { await AskInstallAsync(r); return; }
+        if (_cfg.AutoUpdate)
+        {
+            // Tự cập nhật: cài ngay nếu không có điện thoại nào đang dùng, không thì đợi họ ngắt kết nối
+            if (_server.Clients.IsEmpty) await InstallSilentAsync(r);
+            else if (_pendingAuto == null)
+            {
+                _pendingAuto = r;
+                _form.AppendLog($"Có bản mới v{r.Version} — sẽ tự cập nhật khi điện thoại ngắt kết nối.");
+            }
+            return;
+        }
         if (_notified?.Version == r.Version) return; // đã báo bản này rồi
         _notified = r;
         _form.SetUpdateAvailable(r.Version);
         Balloon($"🐱 Có bản Gachimi mới: v{r.Version}", "Bấm vào đây để cập nhật.", () => _ = AskInstallAsync(r));
+    }
+
+    async Task InstallSilentAsync(Updater.Release r)
+    {
+        if (_updating) return;
+        _updating = true;
+        _pendingAuto = null;
+        try
+        {
+            await Updater.InstallAsync(r, s => _form.AppendLog(s));
+            Quit();
+        }
+        catch (Exception e)
+        {
+            _updating = false;
+            _form.AppendLog($"Tự cập nhật không thành công: {e.Message}");
+            _form.SetUpdateAvailable(r.Version);
+        }
+    }
+
+    void ToggleAdmin(bool on)
+    {
+        if (on)
+        {
+            if (MessageBox.Show("Bật chế độ Admin để điện thoại điều khiển được cả game và app chạy quyền Admin (ví dụ Honkai: Star Rail).\n\n" +
+                    "Windows sẽ hỏi quyền (UAC) đúng một lần. Các lần sau Gachimi tự chạy quyền Admin, không hỏi lại.",
+                    "Chế độ Admin", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) { _form.SetAdminChecked(false); return; }
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--elevate-setup")
+                    { UseShellExecute = true, Verb = "runas" });
+                Quit(); // bản quyền Admin sẽ thay thế
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                _form.SetAdminChecked(false); // người dùng bấm "No" ở UAC
+            }
+        }
+        else
+        {
+            if (Elevation.IsElevated) Elevation.DeleteTasks();
+            _cfg.Admin = false;
+            _cfg.Save();
+            MessageBox.Show("Đã tắt chế độ Admin. Từ lần mở sau Gachimi chạy quyền thường.", "Gachimi");
+        }
     }
 
     async Task AskInstallAsync(Updater.Release r)

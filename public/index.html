@@ -312,11 +312,21 @@ $('#winlist').addEventListener('click', e => {
 async function checkPin(p) {
   try { const r = await fetch('/api/check', { headers: { 'x-pin': p } }); return r.ok; } catch { return null; }
 }
+// Thiết bị quen: nhập PIN đúng một lần → máy tính cấp mã riêng, lần sau tự kết nối (kể cả khi PIN đổi)
+let isLocalPc = false;
+async function pairIfPin(p) {
+  if (isLocalPc || sessionStorage.getItem('pl_app') === '1' || !/^\d{6}$/.test(p)) return p;
+  try {
+    const r = await fetch('/api/pair?name=' + encodeURIComponent(localStorage.getItem('pl_name') || ''), { method: 'POST', headers: { 'x-pin': p } });
+    if (r.ok) { const j = await r.json(); if (j.token) { localStorage.setItem('pl_pin', j.token); return j.token; } }
+  } catch {}
+  return p;
+}
 function showLogin(msg) { $('#login').classList.add('show'); $('#pinErr').textContent = msg || ''; $('#pinIn').value = ''; }
 $('#pinBtn').addEventListener('click', async () => {
   const p = $('#pinIn').value.trim();
   const ok = await checkPin(p);
-  if (ok) { pin = p; localStorage.setItem('pl_pin', p); $('#login').classList.remove('show'); connect(); }
+  if (ok) { localStorage.setItem('pl_pin', p); pin = await pairIfPin(p); $('#login').classList.remove('show'); connect(); }
   else $('#pinErr').textContent = ok === null ? 'Không kết nối được tới máy tính' : 'Sai mã PIN';
 });
 $('#pinIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#pinBtn').click(); });
@@ -539,7 +549,7 @@ $('#logoutBtn').onclick = () => { localStorage.removeItem('pl_pin'); pin = ''; i
     const r = await fetch('/api/info');
     if (r.ok) {
       const info = await r.json();
-      pin = info.pin;
+      pin = info.pin; isLocalPc = true;
       $('#pcpin').textContent = info.pin;
       $('#pcurls').innerHTML = '';
       for (const u of info.urls) { const c = document.createElement('code'); c.textContent = u; $('#pcurls').append(c); }
@@ -552,6 +562,7 @@ $('#logoutBtn').onclick = () => { localStorage.removeItem('pl_pin'); pin = ''; i
   if (!pin) return showLogin();
   const ok = await checkPin(pin);
   if (ok === false) { localStorage.removeItem('pl_pin'); return showLogin('Mã PIN không đúng'); }
+  if (ok) pin = await pairIfPin(pin);
   connect();
 })();
 </script>

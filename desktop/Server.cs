@@ -46,6 +46,7 @@ sealed class Server(Config cfg)
     public event Action<string, string>? ChatReceived;      // from, text
     public event Action<string, string>? FileReceived;      // name, path
     public event Action<string>? Log;
+    public event Action? DevicesChanged;
 
     WebApplication? _app;
     readonly ConcurrentDictionary<string, (int N, DateTime Until)> _fails = new();
@@ -60,6 +61,8 @@ sealed class Server(Config cfg)
         var now = DateTime.UtcNow;
         _fails.TryGetValue(key, out var f);
         if (f.Until > now) return false;
+        // Thiết bị quen: dùng mã riêng thay cho PIN
+        if (cfg.FindDevice(given) != null) { _fails.TryRemove(key, out _); return true; }
         var a = Encoding.UTF8.GetBytes(given ?? "");
         var b = Encoding.UTF8.GetBytes(cfg.Pin);
         if (CryptographicOperations.FixedTimeEquals(a, b)) { _fails.TryRemove(key, out _); return true; }
@@ -100,7 +103,21 @@ sealed class Server(Config cfg)
         {
             bool ok = PinOk(ctx.Connection.RemoteIpAddress, ctx.Request.Headers["x-pin"]);
             ctx.Response.StatusCode = ok ? 200 : 401;
-            return ctx.Response.WriteAsJsonAsync(new { ok, name = Environment.MachineName, app = "PhoneLink" });
+            return ctx.Response.WriteAsJsonAsync(new { ok, name = Environment.MachineName, app = "PhoneLink", id = cfg.Id });
+        });
+
+        // Ghép thiết bị quen: nhập PIN đúng một lần → nhận mã riêng để tự kết nối các lần sau
+        app.MapPost("/api/pair", ctx =>
+        {
+            var ip = ctx.Connection.RemoteIpAddress;
+            if (!PinOk(ip, ctx.Request.Headers["x-pin"])) { ctx.Response.StatusCode = 401; return Task.CompletedTask; }
+            string name = ctx.Request.Query["name"].ToString().Trim();
+            if (name.Length is 0 or > 40)
+                name = Regex.IsMatch(ctx.Request.Headers.UserAgent.ToString(), "Android|iPhone|iPad|Mobile") ? "Điện thoại" : "Thiết bị khác";
+            var token = cfg.AddDevice(name);
+            Log?.Invoke($"Đã lưu thiết bị quen: {name}");
+            DevicesChanged?.Invoke();
+            return ctx.Response.WriteAsJsonAsync(new { ok = true, token, id = cfg.Id, name = Environment.MachineName });
         });
 
         app.MapGet("/api/info", ctx =>
@@ -185,7 +202,7 @@ sealed class Server(Config cfg)
             using var udp = new UdpClient();
             udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
             udp.Client.Bind(new IPEndPoint(IPAddress.Any, Config.DiscoveryPort));
-            var reply = JsonSerializer.SerializeToUtf8Bytes(new { app = "PhoneLink", name = Environment.MachineName, port = cfg.Port });
+            var reply = JsonSerializer.SerializeToUtf8Bytes(new { app = "PhoneLink", name = Environment.MachineName, port = cfg.Port, id = cfg.Id });
             while (!ct.IsCancellationRequested)
             {
                 var r = await udp.ReceiveAsync(ct);

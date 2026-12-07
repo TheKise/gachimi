@@ -82,11 +82,7 @@ class MainActivity : Activity() {
         // Mở app → tự vào màn điều khiển nếu máy tính đã lưu đang bật
         if (!autoTried) {
             autoTried = true
-            Prefs.load(this)?.let { pc ->
-                Thread {
-                    if (Api.check(pc.host, pc.port, pc.pin).first == Api.Status.OK) runOnUiThread { openControl() }
-                }.start()
-            }
+            Prefs.load(this)?.let { reconnect(it, quiet = true) }
         }
     }
 
@@ -101,7 +97,7 @@ class MainActivity : Activity() {
         if (pc == null) { savedCard.visibility = android.view.View.GONE; return }
         savedCard.visibility = android.view.View.VISIBLE
         savedCard.addView(button("💻 ${pc.name}  ·  ${pc.host}", primary = true) {
-            connect(pc.host, pc.port, pc.pin, pc.name)
+            reconnect(pc, quiet = false)
         })
         savedCard.addView(button("Quên máy này") { Prefs.forget(this); refreshSaved() }, lp(top = 8))
     }
@@ -125,19 +121,41 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    /** Máy tính đã lưu: tự kết nối (tìm lại nếu IP đổi), chỉ hỏi PIN khi máy tính đã quên điện thoại này. */
+    private fun reconnect(pc: Pc, quiet: Boolean) {
+        foundStatus.text = "Đang kết nối lại ${pc.name}…"
+        Thread {
+            val r = Api.resolve(this, pc)
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                when (r) {
+                    is Api.Resolve.Ok -> { refreshSaved(); openControl() }
+                    Api.Resolve.NeedPin -> askPin(pc.host, pc.port, pc.name, "Máy tính đã quên điện thoại này — nhập PIN một lần nữa")
+                    Api.Resolve.NotFound -> {
+                        foundStatus.text = "Không thấy ${pc.name}. Máy tính đã bật Gachimi và cùng Wi-Fi chưa?"
+                        if (!quiet) Toast.makeText(this, "Không tìm thấy ${pc.name} trong Wi-Fi", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }.start()
+    }
+
     private fun pick(f: Found) {
-        val pin = Prefs.pinFor(this, f.host)
+        val pin = Prefs.pinFor(this, f.host, f.id)
         if (pin != null) connect(f.host, f.port, pin, f.name) else askPin(f.host, f.port, f.name, null)
     }
 
     private fun connect(host: String, port: Int, pin: String, nameHint: String?) {
         Toast.makeText(this, "Đang kết nối…", Toast.LENGTH_SHORT).show()
         Thread {
-            val (st, name) = Api.check(host, port, pin)
+            val r = Api.check(host, port, pin)
+            // Lần đầu nhập PIN đúng → xin mã thiết bị quen để lần sau tự kết nối
+            val secret = if (r.status == Api.Status.OK && pin.length == 6 && pin.all { it.isDigit() })
+                Api.pair(this, host, port, pin) ?: pin else pin
             runOnUiThread {
-                when (st) {
+                when (r.status) {
                     Api.Status.OK -> {
-                        Prefs.save(this, Pc(host, port, pin, name ?: nameHint ?: host))
+                        Prefs.save(this, Pc(host, port, secret, r.name ?: nameHint ?: host, r.id))
                         refreshSaved()
                         openControl()
                     }

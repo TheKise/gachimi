@@ -19,6 +19,11 @@ sealed class MainForm : Form
 
     public bool AllowClose { get; set; }
     public event Action? CheckUpdateRequested;
+    public event Action<bool>? AdminToggleRequested;
+    readonly CheckBox _admin = new() { Text = "🛡 Điều khiển được game (quyền Admin)", AutoSize = true, Margin = new Padding(3, 8, 0, 0) };
+    readonly CheckBox _autoUpdate = new() { Text = "Tự cập nhật", AutoSize = true, Margin = new Padding(12, 8, 0, 0) };
+    readonly Label _devices = new() { AutoSize = true, ForeColor = Color.DimGray, MaximumSize = new Size(280, 0), Margin = new Padding(3, 12, 3, 3) };
+    bool _suppressAdmin;
     readonly Button _update = new() { Text = "🔄 Kiểm tra cập nhật", AutoSize = true, Margin = new Padding(12, 3, 3, 3) };
 
     public MainForm(Config cfg, Server server)
@@ -47,6 +52,17 @@ sealed class MainForm : Form
         var newPin = new Button { Text = "Đổi mã PIN", AutoSize = true };
         newPin.Click += (_, _) => ChangePin();
         left.Controls.Add(newPin);
+        left.Controls.Add(_devices);
+        var forget = new Button { Text = "Quên tất cả thiết bị quen", AutoSize = true };
+        forget.Click += (_, _) =>
+        {
+            if (MessageBox.Show("Quên tất cả thiết bị quen? Các điện thoại sẽ phải nhập PIN / quét mã lại.", "Gachimi", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            _cfg.ForgetDevices();
+            _server.DisconnectAll();
+            RefreshDevices();
+            AppendLog("Đã quên tất cả thiết bị quen.");
+        };
+        left.Controls.Add(forget);
 
         // ----- Cột phải: trạng thái, nhật ký, nhắn tin -----
         var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Padding = new Padding(8, 12, 16, 12) };
@@ -75,8 +91,15 @@ sealed class MainForm : Form
         _autostart.Checked = Config.AutoStart;
         _autostart.CheckedChanged += (_, _) => { try { Config.AutoStart = _autostart.Checked; } catch (Exception ex) { MessageBox.Show(ex.Message); } };
         bottom.Controls.Add(_autostart);
+        _autoUpdate.Checked = _cfg.AutoUpdate;
+        _autoUpdate.CheckedChanged += (_, _) => { _cfg.AutoUpdate = _autoUpdate.Checked; _cfg.Save(); };
+        bottom.Controls.Add(_autoUpdate);
         _update.Click += (_, _) => CheckUpdateRequested?.Invoke();
         bottom.Controls.Add(_update);
+        _admin.Checked = _cfg.Admin && Elevation.IsElevated;
+        _admin.CheckedChanged += (_, _) => { if (!_suppressAdmin) AdminToggleRequested?.Invoke(_admin.Checked); };
+        bottom.Controls.Add(_admin);
+        bottom.SetFlowBreak(_update, true);
         right.Controls.Add(bottom, 0, 3);
 
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2 };
@@ -94,10 +117,28 @@ sealed class MainForm : Form
         _server.ChatReceived += (from, text) => UI(() => AppendLog($"💬 {from}: {text}"));
         _server.FileReceived += (name, _) => UI(() => AppendLog($"📁 Đã nhận file: {name}"));
 
+        _server.DevicesChanged += () => UI(RefreshDevices);
+
         _pin.Text = _cfg.Pin;
+        RefreshDevices();
         RefreshAddresses();
         UpdateStatus();
         AppendLog($"Gachimi đang chạy ở cổng {_cfg.Port}. File nhận được lưu ở {Config.UploadDir}");
+    }
+
+    public void SetAdminChecked(bool on)
+    {
+        _suppressAdmin = true;
+        _admin.Checked = on;
+        _suppressAdmin = false;
+    }
+
+    void RefreshDevices()
+    {
+        var names = _cfg.Devices.Select(d => d.Name).ToList();
+        _devices.Text = names.Count == 0
+            ? "Thiết bị quen: chưa có. Điện thoại nhập PIN đúng một lần sẽ được nhớ và tự kết nối lần sau."
+            : $"Thiết bị quen ({names.Count}): {string.Join(", ", names)} — tự kết nối, không cần PIN.";
     }
 
     void UI(Action a)
@@ -167,7 +208,7 @@ sealed class MainForm : Form
 
     void ChangePin()
     {
-        if (MessageBox.Show("Tạo mã PIN mới? Các điện thoại đang kết nối sẽ phải quét lại mã QR.", "Gachimi", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+        if (MessageBox.Show("Tạo mã PIN mới? Điện thoại mới sẽ cần mã mới. Thiết bị quen vẫn tự kết nối (muốn chặn thì bấm \"Quên tất cả thiết bị quen\").", "Gachimi", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
         _cfg.Pin = Config.NewPin();
         _cfg.Save();
         _pin.Text = _cfg.Pin;

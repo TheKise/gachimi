@@ -84,7 +84,8 @@ fun Context.lp(
 ) = LinearLayout.LayoutParams(w, h, weight).apply { setMargins(dp(left), dp(top), dp(right), dp(bottom)) }
 
 // ======================= Lưu cài đặt =======================
-data class Pc(val host: String, val port: Int, val pin: String, val name: String) {
+/** pin: mã PIN hoặc mã riêng của thiết bị quen. id: mã cố định của máy tính (nhận ra máy kể cả khi IP đổi). */
+data class Pc(val host: String, val port: Int, val pin: String, val name: String, val id: String = "") {
     val base get() = "http://$host:$port"
 }
 
@@ -94,16 +95,19 @@ object Prefs {
     fun load(c: Context): Pc? {
         val s = sp(c)
         val host = s.getString("host", null) ?: return null
-        return Pc(host, s.getInt("port", 8765), s.getString("pin", "") ?: "", s.getString("name", host) ?: host)
+        return Pc(host, s.getInt("port", 8765), s.getString("pin", "") ?: "", s.getString("name", host) ?: host, s.getString("pc_id", "") ?: "")
     }
 
     fun save(c: Context, pc: Pc) = sp(c).edit()
         .putString("host", pc.host).putInt("port", pc.port).putString("pin", pc.pin).putString("name", pc.name)
         .putString("pin_${pc.host}", pc.pin)
+        .putString("pc_id", pc.id)
+        .apply { if (pc.id.isNotEmpty()) putString("tok_${pc.id}", pc.pin) }
         .apply()
 
     fun forget(c: Context) = sp(c).edit().remove("host").apply()
-    fun pinFor(c: Context, host: String): String? = sp(c).getString("pin_$host", null)
+    fun pinFor(c: Context, host: String, id: String = ""): String? =
+        (if (id.isNotEmpty()) sp(c).getString("tok_$id", null) else null) ?: sp(c).getString("pin_$host", null)
 
     fun volumeKeys(c: Context) = sp(c).getBoolean("vol", false)
     fun setVolumeKeys(c: Context, v: Boolean) = sp(c).edit().putBoolean("vol", v).apply()
@@ -117,7 +121,7 @@ object Prefs {
 }
 
 // ======================= Dò tìm máy tính trong mạng =======================
-data class Found(val host: String, val port: Int, val name: String)
+data class Found(val host: String, val port: Int, val name: String, val id: String = "")
 
 object Discovery {
     private const val PORT = 8766
@@ -151,7 +155,7 @@ object Discovery {
                         val j = JSONObject(String(p.data, 0, p.length, Charsets.UTF_8))
                         if (j.optString("app") == "PhoneLink") {
                             val host = p.address.hostAddress ?: continue
-                            out[host] = Found(host, j.optInt("port", 8765), j.optString("name", host))
+                            out[host] = Found(host, j.optInt("port", 8765), j.optString("name", host), j.optString("id", ""))
                         }
                     } catch (_: SocketTimeoutException) {
                     } catch (_: Exception) { }
@@ -166,8 +170,10 @@ object Discovery {
 object Api {
     enum class Status { OK, BAD_PIN, UNREACHABLE }
 
-    /** Kiểm tra mã PIN. Trả về trạng thái và tên máy tính. */
-    fun check(host: String, port: Int, pin: String): Pair<Status, String?> = try {
+    data class Check(val status: Status, val name: String?, val id: String)
+
+    /** Kiểm tra mã PIN (hoặc mã thiết bị quen). Trả về trạng thái, tên và mã của máy tính. */
+    fun check(host: String, port: Int, pin: String): Check = try {
         val c = URL("http://$host:$port/api/check").openConnection() as HttpURLConnection
         c.connectTimeout = 2500
         c.readTimeout = 2500
@@ -175,14 +181,67 @@ object Api {
         val code = c.responseCode
         val body = try { (if (code == 200) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: "" } catch (_: Exception) { "" }
         c.disconnect()
-        val name = try { JSONObject(body).optString("name").ifBlank { null } } catch (_: Exception) { null }
+        val j = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
+        val name = j.optString("name").ifBlank { null }
         when (code) {
-            200 -> Status.OK to name
-            401 -> Status.BAD_PIN to null
-            else -> Status.UNREACHABLE to null
+            200 -> Check(Status.OK, name, j.optString("id", ""))
+            401 -> Check(Status.BAD_PIN, null, "")
+            else -> Check(Status.UNREACHABLE, null, "")
         }
     } catch (_: Exception) {
-        Status.UNREACHABLE to null
+        Check(Status.UNREACHABLE, null, "")
+    }
+
+    /** Đổi PIN lấy mã riêng của thiết bị quen. null nếu máy tính chưa hỗ trợ / lỗi. */
+    fun pair(ctx: Context, host: String, port: Int, pin: String): String? = try {
+        val c = URL("http://$host:$port/api/pair?name=" + Uri.encode(Prefs.deviceName(ctx))).openConnection() as HttpURLConnection
+        c.connectTimeout = 3000; c.readTimeout = 3000
+        c.requestMethod = "POST"
+        c.setRequestProperty("x-pin", pin)
+        val ok = c.responseCode == 200
+        val token = if (ok) JSONObject(c.inputStream.bufferedReader().readText()).optString("token").ifBlank { null } else null
+        c.disconnect()
+        token
+    } catch (_: Exception) { null }
+
+    sealed class Resolve {
+        data class Ok(val pc: Pc) : Resolve()
+        object NeedPin : Resolve()
+        object NotFound : Resolve()
+    }
+
+    /**
+     * Tìm lại máy tính đã lưu: thử địa chỉ cũ; nếu không tới được (IP đổi, Wi-Fi vừa bật lại…)
+     * thì dò trong mạng theo mã máy tính rồi lưu địa chỉ mới. Chạy ở luồng nền.
+     */
+    fun resolve(ctx: Context, pc: Pc, rounds: Int = 3): Resolve {
+        repeat(rounds) { round ->
+            val r = check(pc.host, pc.port, pc.pin)
+            if (r.status == Status.OK) {
+                var fixed = pc.copy(name = r.name ?: pc.name, id = r.id.ifEmpty { pc.id })
+                // Bản cũ lưu PIN → đổi sang mã thiết bị quen (không phụ thuộc PIN nữa)
+                if (pc.pin.length == 6 && pc.pin.all { it.isDigit() })
+                    pair(ctx, pc.host, pc.port, pc.pin)?.let { fixed = fixed.copy(pin = it) }
+                if (fixed != pc) Prefs.save(ctx, fixed)
+                return Resolve.Ok(fixed)
+            }
+            if (r.status == Status.BAD_PIN) return Resolve.NeedPin
+            val found = Discovery.discover(1200).firstOrNull {
+                if (pc.id.isNotEmpty() && it.id.isNotEmpty()) it.id == pc.id else it.name == pc.name
+            }
+            if (found != null && found.host != pc.host) {
+                val moved = pc.copy(host = found.host, port = found.port)
+                val r2 = check(moved.host, moved.port, moved.pin)
+                if (r2.status == Status.OK) {
+                    val fixed = moved.copy(name = r2.name ?: moved.name, id = r2.id.ifEmpty { moved.id })
+                    Prefs.save(ctx, fixed)
+                    return Resolve.Ok(fixed)
+                }
+                if (r2.status == Status.BAD_PIN) return Resolve.NeedPin
+            }
+            if (round < rounds - 1) Thread.sleep(1500)
+        }
+        return Resolve.NotFound
     }
 
     /** Gửi một lệnh (open / clip_set / text / chat / keys). */
